@@ -5,6 +5,7 @@ import { msalConfig, loginRequest } from './authConfig';
 import Layout from './components/Layout';
 import Button from './components/Button';
 import ManualEditor from './components/ManualEditor';
+import SettingsPage from './components/SettingsPage';
 import { User, AidoDocument, DocumentType, ViewState, AppSettings, ProcessingMode, PipelineStage, ManualDraft, SystemStatus } from './types';
 import { MOCK_USER, THEME } from './constants';
 import { CONFIG } from './config';
@@ -1000,43 +1001,12 @@ const AppContent: React.FC = () => {
                   <ManualEditor
                     document={activeDocument}
                     draft={manualDrafts[activeDocument.id]}
-                    onChange={(val) => {
-                      setManualDrafts(prev => ({
-                        ...prev,
-                        [activeDocument.id]: {
-                          content: val,
-                          updatedAt: new Date().toISOString(),
-                          isDirty: true
-                        }
-                      }));
-                    }}
-                    onSave={async () => {
-                      setIsSavingManual(true);
-                      try {
-                        const contentToSave = manualDrafts[activeDocument.id]?.content || activeDocument.manualContent || '';
-                        await saveManualContent(activeDocument.id, contentToSave);
-                        setManualDrafts(prev => ({
-                          ...prev,
-                          [activeDocument.id]: {
-                            content: contentToSave,
-                            updatedAt: new Date().toISOString(),
-                            isDirty: false
-                          }
-                        }));
-                        setDocuments(prev => prev.map(d => d.id === activeDocument.id ? { ...d, manualContent: contentToSave } : d));
-                      } catch (e) {
-                        console.error(e);
-                        addLog(`Erro ao salvar: ${e}`);
-                      } finally {
-                        setIsSavingManual(false);
-                      }
-                    }}
+                    // onChange and onSave are removed as editor is now static viewer
                     onDownloadDocx={handleDocxDownload}
-                    onDownloadPdf={() => {}} // Disabled as per request
-                    // Placeholder function for removed prop, not used in new design
+                    onDownloadPdf={() => {}} 
                     onDownloadTxt={() => {}} 
                     systemStatus={systemStatus}
-                    isSaving={isSavingManual}
+                    // isSaving is removed as editor is now static viewer
                   />
                 ) : (
                   <div className="flex items-center justify-center h-full text-gray-400">
@@ -1048,6 +1018,14 @@ const AppContent: React.FC = () => {
               </div>
             </div>
           </div>
+        )}
+
+        {/* SETTINGS VIEW */}
+        {view === 'settings' && (
+          <SettingsPage 
+            settings={settings} 
+            onSave={setSettings} 
+          />
         )}
       </Layout>
     </>

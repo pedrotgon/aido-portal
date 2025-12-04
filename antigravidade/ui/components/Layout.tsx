@@ -36,11 +36,11 @@ const MOCK_TEAM_MEMBERS = [
   { name: 'Moraes Lilian', area: 'GS/OBR12-LA1' },
   { name: 'Freire Karen', area: 'GS/OBR12-LA1' },
   { name: 'De Castro Teixeira Gabriela', area: 'GS/OBR12-LA1' },
-  { name: 'Fochezatto Henrique', area: 'GS/OBR12-LA1' },
+  { name: 'Fochezatto Henrique', area: 'GS/OBR13-LA1' }, // Updated OBR
   { name: 'Andrade Bruna', area: 'GS/OBR12-LA1' },
   { name: 'Aquino Natalia', area: 'GS/OBR12-LA1' },
   { name: 'Espildora Santolaia Juliet', area: 'GS/OBR12-LA1' },
-  { name: 'Falcari Beatriz', area: 'GS/OBR12-LA1' },
+  // { name: 'Falcari Beatriz', area: 'GS/OBR12-LA1' }, // Removed
   { name: 'Fernandes Luam', area: 'GS/OBR12-LA1' },
   { name: 'Mercatelli Lais', area: 'GS/OBR12-LA1' },
   { name: 'Oliveira Nayara', area: 'GS/OBR12-LA1' },
@@ -127,12 +127,8 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, activeView, o
 
         {/* User Profile & Brand Endorsement */}
         <div className="flex items-center gap-6">
-          {/* Bosch Logo */}
-          <img 
-            src="https://www.svgrepo.com/show/305888/bosch.svg" 
-            alt="Bosch" 
-            className="h-6 w-auto object-contain"
-          />
+          {/* Bosch Text */}
+          <span className="text-lg font-bold text-[#1C1C1C] mr-2 uppercase">BOSCH</span>
           
           <div className="h-8 w-[1px] bg-gray-200"></div>
 
@@ -206,7 +202,7 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, activeView, o
 
             {/* IT Support Section */}
             {isSidebarOpen && (
-              <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#005691] mb-4 pl-2 border-b border-gray-100 pb-2">IT & Risk Support</h3>
+              <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#005691] mb-4 pl-2 border-b border-gray-100 pb-2">IT & RISK SUPPORT</h3>
             )}
             {MOCK_IT_SUPPORT_MEMBERS.map((member, index) => (
               <div key={`it-${index}`} className={`flex items-center gap-3 p-2 rounded-sm transition-all duration-200 ${isSidebarOpen ? 'hover:bg-gray-50' : 'justify-center'}`}>
@@ -234,7 +230,7 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, activeView, o
             {isSidebarOpen && (
               <div className="text-center w-full">
                 <div className="text-xs font-bold text-gray-800">GS/OBR12-LA1</div>
-                <div className="text-[9px] text-gray-500 font-mono mt-1 uppercase tracking-wide">Operations Book to Report</div>
+                <div className="text-[9px] text-gray-500 font-mono mt-1 uppercase tracking-wide">LIVRO DE OPERAÇÕES</div>
               </div>
             )}
           </div>

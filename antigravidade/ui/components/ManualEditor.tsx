@@ -1,33 +1,24 @@
-import React, { useRef } from 'react';
-import Button from './Button';
+import React from 'react';
 import { AidoDocument, ManualDraft, SystemStatus } from '../types';
+import ReactMarkdown from 'react-markdown';
 
 interface ManualEditorProps {
   document: AidoDocument;
   draft?: ManualDraft;
-  onChange: (value: string) => void;
-  onSave: () => void | Promise<void>;
   onDownloadTxt: () => void;
   onDownloadDocx: () => void;
   onDownloadPdf: () => void;
   systemStatus: SystemStatus;
-  isSaving: boolean;
 }
 
 const ManualEditor: React.FC<ManualEditorProps> = ({
   document,
   draft,
-  onChange,
-  onSave,
-  onDownloadTxt,
   onDownloadDocx,
-  onDownloadPdf,
   systemStatus,
-  isSaving,
 }) => {
   if (!document) return null;
 
-  const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
   const editorValue = draft?.content ?? document.manualContent ?? document.content ?? '';
   
   const friendlyDate = draft?.updatedAt
@@ -47,7 +38,7 @@ const ManualEditor: React.FC<ManualEditorProps> = ({
       {/* Header */}
       <div className="bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-between shadow-sm z-20 flex-shrink-0">
         <div>
-          <p className="text-[10px] font-mono uppercase tracking-[0.3em] text-[#005691] mb-1">Editor de Manual</p>
+          <p className="text-[10px] font-mono uppercase tracking-[0.3em] text-[#005691] mb-1">Visualizador de Manual</p>
           <h1 className="text-xl font-bold text-[#1C1C1C] font-sans">{document.name}</h1>
           <div className="flex items-center gap-3 mt-2">
             <span className="text-[10px] text-gray-400">Última atualização: {friendlyDate}</span>
@@ -75,26 +66,59 @@ const ManualEditor: React.FC<ManualEditorProps> = ({
         </div>
       </div>
 
-      {/* Document Canvas */}
-      <div className="flex-1 overflow-y-auto p-8 custom-scrollbar flex justify-center">
-        <div className="w-full max-w-[210mm] bg-white shadow-lg min-h-[297mm] flex flex-col relative">
-          {/* Bosch Header Stripe (Blue) */}
-          <div className="h-2 w-full bg-gradient-to-r from-[#005691] via-[#008ECF] to-[#005691]"></div>
+      {/* Document Canvas - ABNT Style */}
+      <div className="flex-1 overflow-y-auto p-8 custom-scrollbar flex justify-center bg-[#E8F1F9]">
+        {/* A4 Paper Container */}
+        <div 
+          className="bg-white shadow-lg flex flex-col relative shrink-0" // Added shrink-0 to prevent shrinking
+          style={{
+            width: '210mm', // A4 width
+            minHeight: '297mm', // A4 height
+            height: 'fit-content', // Use fit-content to grow with text
+            paddingTop: '30mm', // 3cm top
+            paddingBottom: '20mm', // 2cm bottom
+            paddingLeft: '30mm', // 3cm left
+            paddingRight: '20mm', // 2cm right
+            boxSizing: 'border-box'
+          }}
+        >
+          {/* Bosch Header Stripe (Blue) - Absolute to not affect flow */}
+          <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-[#005691] via-[#008ECF] to-[#005691]"></div>
           
-          <textarea
-            ref={textAreaRef}
-            value={editorValue}
-            onChange={(event) => onChange(event.target.value)}
-            className="flex-1 w-full p-[25mm] text-[11pt] leading-[1.5] text-[#1C1C1C] font-sans outline-none resize-none border-none bg-transparent"
-            style={{ fontFamily: '"Bosch Office Sans", "Helvetica Neue", Helvetica, Arial, sans-serif' }}
-            placeholder="Comece a editar o manual..."
-            spellCheck={false}
-          />
+          {/* Content Area with Strict Formatting */}
+          <div 
+            className="flex-1 w-full text-[#1C1C1C] outline-none prose max-w-none prose-p:text-justify prose-headings:text-left"
+            style={{ 
+              fontFamily: '"Bosch Office Sans", Inter, "Helvetica Neue", Helvetica, Arial, sans-serif', // Prioritize Bosch Office Sans
+              fontSize: '12pt',
+              lineHeight: '1.5',
+              textAlign: 'justify',
+              overflowWrap: 'break-word',
+              wordWrap: 'break-word'
+            }} 
+          >
+            <ReactMarkdown
+              components={{
+                h1: ({node, ...props}) => <h1 style={{fontSize: '16pt', fontWeight: 'bold', marginTop: '0', marginBottom: '24pt', textAlign: 'left', textTransform: 'none'}} {...props} />,
+                h2: ({node, ...props}) => <h2 style={{fontSize: '14pt', fontWeight: 'bold', marginTop: '18pt', marginBottom: '12pt'}} {...props} />,
+                h3: ({node, ...props}) => <h3 style={{fontSize: '12pt', fontWeight: 'bold', marginTop: '12pt', marginBottom: '6pt'}} {...props} />,
+                p: ({node, ...props}) => <p style={{marginBottom: '12pt', textIndent: '0'}} {...props} />, // Removed aggressive textIndent for modern look, or reduce to '1em' if desired. Let's try 0 for cleaner block look common in business docs.
+                ul: ({node, ...props}) => <ul style={{marginBottom: '12pt', paddingLeft: '1.5em', listStyleType: 'disc'}} {...props} />, // Standardized padding (approx 0.5cm)
+                ol: ({node, ...props}) => <ol style={{marginBottom: '12pt', paddingLeft: '1.5em', listStyleType: 'decimal'}} {...props} />, // Standardized padding
+                li: ({node, ...props}) => <li style={{marginBottom: '6pt', paddingLeft: '0.2em'}} {...props} />, // Minimal padding for item itself
+                code: ({node, ...props}) => <code style={{backgroundColor: '#F7F9FB', border: '1px solid #E5E7EB', padding: '0.2em 0.4em', borderRadius: '3px', fontFamily: '"JetBrains Mono", monospace', fontSize: '0.9em'}} {...props} />,
+                pre: ({node, ...props}) => <pre style={{backgroundColor: '#F7F9FB', border: '1px solid #E5E7EB', padding: '1em', borderRadius: '5px', overflowX: 'auto', marginBottom: '12pt', fontFamily: '"JetBrains Mono", monospace', fontSize: '0.9em'}} {...props} />,
+                blockquote: ({node, ...props}) => <blockquote style={{borderLeft: '4px solid #005691', paddingLeft: '1em', color: '#1C1C1C', fontStyle: 'italic', marginBottom: '12pt', backgroundColor: '#F9FBFC', borderBottomRightRadius: '3px', borderTopRightRadius: '3px'}} {...props} />,
+              }}
+            >
+              {editorValue}
+            </ReactMarkdown>
+          </div>
           
           {/* Page Footer */}
-          <div className="h-[20mm] border-t border-gray-100 mx-[25mm] flex items-center justify-between text-[8pt] text-gray-400 font-sans">
+          <div className="mt-auto pt-8 border-t border-gray-100 flex items-center justify-between text-[10pt] text-gray-400 font-sans">
             <span>Bosch Internal | {document.name}</span>
-            <span>Page 1</span>
+            <span>Aido Generated</span>
           </div>
         </div>
       </div>

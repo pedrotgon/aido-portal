@@ -27,6 +27,7 @@ class Settings:
     AIDO_INPUT_DIR: Path = Path(os.getenv("AIDO_INPUT_DIR", BASE_DIR / "data" / "input"))
     AIDO_OUTPUT_DIR: Path = Path(os.getenv("AIDO_OUTPUT_DIR", BASE_DIR / "data" / "output"))
     AIDO_TEMPLATES_DIR: Path = Path(os.getenv("AIDO_TEMPLATES_DIR", BASE_DIR / "templates"))
+    PROMPTS_DIR: Path = BASE_DIR / "app" / "prompts"
     
     # Whisper
     WHISPER_MODEL: str = os.getenv("AIDO_WHISPER_MODEL", "tiny")
