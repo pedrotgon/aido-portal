@@ -8,113 +8,80 @@ Ele "assiste" ao vídeo, entende o que foi feito, escreve um manual técnico pro
 
 ---
 
-## 🚀 Como Usar (Jeito Mais Fácil - Sem Instalar Nada)
+## 🚀 Comece Aqui: Guia Rápido para Usuários
 
-A maneira mais simples de usar o Aido é através do **GitHub Codespaces**. Isso roda o sistema em um computador na nuvem, então você não precisa instalar programas complexos no seu notebook de trabalho.
+Se você quer apenas usar o Aido, o caminho mais fácil é através do **GitHub Codespaces** (um computador na nuvem).
 
-### Passo 1: Acessar o Sistema
-1.  Acesse o link do projeto: [https://github.com/pedrotgon/Aido](https://github.com/pedrotgon/Aido)
-2.  Clique no botão verde **"<> Code"**.
-3.  Selecione a aba **"Codespaces"**.
-4.  Clique no botão verde **"Create codespace on main"**.
+### 1. Acessar o Sistema
+1.  No topo desta página, clique no botão verde **"<> Code"**.
+2.  Selecione a aba **"Codespaces"**.
+3.  Clique no botão verde **"Create codespace on main"**.
+4.  Aguarde o carregamento (pode levar alguns minutos na primeira vez).
 
-> *Uma tela preta (terminal) vai abrir e carregar por alguns minutos. Isso é normal, ele está ligando o "computador virtual".*
+### 2. Configurar (Apenas na primeira vez)
+Quando a tela carregar, você verá um terminal na parte inferior. Copie e cole os comandos abaixo (um bloco por vez) e aperte **Enter**:
 
-### Passo 2: Configuração Inicial (Só na primeira vez)
-Quando o sistema carregar, você verá uma tela dividida. Na parte de baixo, há uma janela chamada "Terminal". Copie e cole os comandos abaixo, um bloco de cada vez, e aperte **Enter**:
-
-**1. Instalar ferramentas de áudio:**
+**Passo A: Instalar o motor de áudio**
 ```bash
 sudo apt-get update && sudo apt-get install -y ffmpeg
 ```
 
-**2. Preparar o cérebro do sistema (Python):**
+**Passo B: Configurar o Cérebro (Python)**
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r antigravidade/requirements.txt
 ```
 
-**3. Configurar a Chave de Acesso (Senha):**
-Você precisa dizer ao sistema qual a senha para usar a Inteligência Artificial.
-*   No menu lateral esquerdo de arquivos, clique com o botão direito na pasta `antigravidade` e escolha "New File" (Novo Arquivo).
-*   Dê o nome `.env`.
-*   Abra esse arquivo e cole sua chave:
-    `GOOGLE_API_KEY=sua_chave_aqui`
-*   Salve (Ctrl+S).
+**Passo C: Configurar a Senha (API Key)**
+*   Crie um arquivo chamado `.env` dentro da pasta `antigravidade`.
+*   Cole sua chave: `GOOGLE_API_KEY=sua_chave_aqui`
 
-**4. Preparar a Tela (Frontend):**
-Volte ao terminal e digite:
+**Passo D: Configurar a Tela**
 ```bash
 cd antigravidade/ui
 npm install
 ```
 
-### Passo 3: Rodar o Aido
-Agora que tudo está pronto, você precisa "ligar" o sistema. Você precisará de **dois terminais** (clique no `+` no canto do terminal para abrir outro).
+### 3. Ligar o Aido
+Abra dois terminais:
 
-**No Terminal 1 (O Cérebro):**
+**Terminal 1 (Backend):**
 ```bash
-# Se necessário, ative o ambiente: source .venv/bin/activate
+# Volte para a raiz se precisar: cd ../..
+source .venv/bin/activate
 uvicorn antigravidade.backend.app.server:app --reload --host 0.0.0.0 --port 8000
 ```
 
-**No Terminal 2 (A Tela):**
+**Terminal 2 (Frontend):**
 ```bash
 cd antigravidade/ui
 npm run dev -- --host
 ```
 
-### Passo 4: Abrir o Site
-1.  Procure pela aba **"PORTS"** (Portas) perto do terminal.
-2.  Encontre a linha que diz **"Local Address: 5173"** (ou 3000).
-3.  Clique no ícone do **Globo (Open in Browser)** que aparece ao passar o mouse.
-4.  Pronto! O Aido abrirá em uma nova aba do seu navegador.
+Clique no link **Local Address** na aba "PORTS" para abrir o site.
 
 ---
 
-## 📖 Guia Rápido de Uso
+## 📖 Como Usar o Aido no Dia a Dia
 
-1.  **Início:** Na tela inicial, clique em **"Novo Documento"**.
-2.  **Upload:**
-    *   **Título:** Dê um nome ao seu manual.
-    *   **Mídia:** Escolha o vídeo ou áudio que você gravou.
-    *   **Template (Opcional):** Se tiver um modelo Word (`.docx`) da Bosch, envie aqui. Se não, o Aido cria um padrão para você.
-    *   **Idioma:** Escolha em qual língua você quer o manual final (Português, Inglês, Alemão, Espanhol).
-    *   **Instruções:** Se quiser, dê dicas para a IA (ex: "Foque na segurança").
-3.  **Processamento:** Clique em **"Iniciar Pipeline"**. Acompanhe o progresso na tela.
-4.  **Edição e Download:**
-    *   Quando terminar, o manual aparecerá na tela.
-    *   Você pode ler e editar o texto se quiser mudar algo.
-    *   Clique em **"Download DOCX"** para baixar o arquivo Word finalizado no seu computador.
+1.  **Dashboard:** Clique em **"Novo Documento"**.
+2.  **Preencha os Dados:**
+    *   **Título:** Nome do seu manual.
+    *   **Mídia:** Envie seu vídeo (`.mp4`) ou áudio (`.mp3`).
+    *   **Template (Opcional):** Se tiver um modelo Word (`.docx`) da Bosch, use-o. Se não, o Aido usará o padrão.
+    *   **Idioma:** Escolha a língua final do documento (Português, Inglês, Alemão, Espanhol).
+    *   **Instruções:** Dê dicas extras (ex: "Seja breve", "Foque na segurança").
+3.  **Gerar:** Clique em **"Iniciar Pipeline"** e veja a mágica acontecer.
+4.  **Baixar:** Quando terminar, clique em **"Download DOCX"** para salvar o arquivo no seu computador e editar no Word se necessário.
 
 ---
 
-## 💻 Instalação Local (Para TI ou Usuários Avançados)
+## 💻 Para Desenvolvedores (Instalação Local)
 
-Se você preferir rodar no seu próprio PC (Windows), siga estes passos.
+Consulte o arquivo `STARTUP_GUIDE.md` na pasta `antigravidade` para instruções detalhadas de desenvolvimento local e arquitetura.
 
-### Pré-requisitos
-*   Python 3.10+
-*   Node.js 18+
-*   FFmpeg (instalado e configurado no PATH do Windows)
-
-### Instalação
-1.  Clone este repositório.
-2.  **Backend:**
-    ```powershell
-    python -m venv .venv
-    .venv\Scripts\activate
-    pip install -r antigravidade/requirements.txt
-    ```
-3.  **Frontend:**
-    ```powershell
-    cd antigravidade/ui
-    npm install
-    ```
-4.  **Configuração:** Crie o arquivo `.env` com a `GOOGLE_API_KEY`.
-
-### Execução
-Utilize o `Makefile` na raiz (requer `make` instalado ou rode os comandos manualmente):
-*   `make dev-backend`
-*   `make dev-frontend`
+### Estrutura do Projeto
+*   `antigravidade/backend`: Servidor Python, Agentes ADK, Whisper.
+*   `antigravidade/ui`: Interface React, Tailwind, TypeScript.
+*   `docs/`: Documentação técnica detalhada.
