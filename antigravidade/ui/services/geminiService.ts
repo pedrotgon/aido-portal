@@ -15,8 +15,6 @@ export interface SystemStatus {
 export interface SystemConfig {
   models: { id: string; name: string }[];
   default_model: string;
-  transcription_models?: { id: string; name: string }[];
-  default_transcription_model?: string;
 }
 
 /**
@@ -107,7 +105,6 @@ export interface PipelineRunPayload {
   fileToken?: string | null;
   templateToken?: string | null; // New: Template file path
   instructions?: string | null;
-  transcriptionModel?: string | null;
 }
 
 export const runPipelineSSE = (
@@ -125,7 +122,6 @@ export const runPipelineSSE = (
       file_token: payload.fileToken,
       template_token: payload.templateToken, // Send to backend
       instructions: payload.instructions,
-      transcription_model: payload.transcriptionModel,
     })
   }).then(async response => {
     if (!response.ok || !response.body) throw new Error("Pipeline start failed");

@@ -79,22 +79,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ settings, onSave }) => {
                   O modelo de raciocínio gera documentos mais detalhados, mas pode levar mais tempo.
                 </p>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-[#1C1C1C] mb-2">Modelo de Transcrição Local</label>
-                <select
-                  value={settings.transcriptionModel}
-                  onChange={(e) => handleChange('transcriptionModel', e.target.value)}
-                  className="block w-full text-sm text-gray-800 border border-gray-300 rounded-sm p-2.5 focus:ring-1 focus:ring-[#005691] outline-none bg-white"
-                >
-                  <option value="granite-plus-speakers">Granite Speech Plus (separar falantes)</option>
-                  <option value="granite-plus-timestamps">Granite Speech Plus (timestamps por palavra)</option>
-                  <option value="granite">Granite Speech normal (maior fidelidade textual)</option>
-                  <option value="faster-whisper">Faster Whisper Small (compatibilidade)</option>
-                </select>
-                <p className="text-xs text-gray-500 mt-2">
-                  O Plus prioriza reuniões; o normal preserva pontuação e capitalização.
-                </p>
-              </div>
             </div>
           </div>
 

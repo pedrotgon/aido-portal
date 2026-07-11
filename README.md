@@ -30,12 +30,17 @@ sudo apt-get update && sudo apt-get install -y ffmpeg
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r antigravidade/requirements.txt
+pip install -r antigravidade/backend/requirements.txt
 ```
 
 **Passo C: Configurar a Senha (API Key)**
-*   Crie um arquivo chamado `.env` dentro da pasta `antigravidade`.
-*   Cole sua chave: `GOOGLE_API_KEY=sua_chave_aqui`
+```bash
+cp antigravidade/.env.example antigravidade/.env
+```
+Depois, edite `antigravidade/.env` e defina ao menos:
+```env
+GOOGLE_API_KEY=sua_chave_aqui
+```
 
 **Passo D: Configurar a Tela**
 ```bash

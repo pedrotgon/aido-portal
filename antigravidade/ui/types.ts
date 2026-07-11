@@ -60,7 +60,6 @@ export interface ManualDraft {
 
 export interface AppSettings {
   agentModel: ProcessingMode;
-  transcriptionModel: string;
   autoDownloadManual: boolean;
   autoDownloadTranscript: boolean;
   themeMode: 'light' | 'dark';

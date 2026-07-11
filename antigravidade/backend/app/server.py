@@ -11,14 +11,12 @@ from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from google.genai import types
-from app.services.llm_provider import generate_ibm_text
 
 # Load environment variables from the Aido project, regardless of the shell cwd.
 ENV_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.env"))
 load_dotenv(dotenv_path=ENV_PATH)
 DEFAULT_GEMINI_MODEL = os.getenv("AIDO_GEMINI_MODEL", "gemini-3.5-flash")
 FALLBACK_GEMINI_MODEL = os.getenv("AIDO_GEMINI_FALLBACK_MODEL", "gemini-3.1-flash-lite")
-LLM_PROVIDER = os.getenv("AIDO_LLM_PROVIDER", "google").lower()
 
 # Add project root to PATH for ffmpeg
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
@@ -77,7 +75,6 @@ class PipelineRunRequest(BaseModel):
     file_token: Optional[str] = None
     template_token: Optional[str] = None # New
     instructions: Optional[str] = None
-    transcription_model: Optional[str] = None
 
 class ManualUpdate(BaseModel):
     content: str
@@ -178,14 +175,6 @@ def build_docx_from_markdown(content: str, output_path: str):
 
 # --- Helper to run an ad-hoc agent ---
 async def run_adhoc_agent(name: str, instruction: str, content: str, model: str = DEFAULT_GEMINI_MODEL) -> str:
-    if LLM_PROVIDER == "ibm":
-        response = await generate_ibm_text(
-            name=name, instruction=instruction, content=content, model=model
-        )
-        if not response.strip():
-            raise RuntimeError(f"O provedor IBM não retornou conteúdo para {name}.")
-        return response
-
     msg = types.Content(role="user", parts=[types.Part(text=content)])
     model_candidates = [model]
     if FALLBACK_GEMINI_MODEL and FALLBACK_GEMINI_MODEL != model:
@@ -253,21 +242,12 @@ def health_check():
 
 @app.get("/system/config")
 def system_config():
-    from app.create.subagents.transcription.tools.transcribe_video import (
-        DEFAULT_TRANSCRIPTION_MODEL,
-        SUPPORTED_TRANSCRIPTION_MODELS,
-    )
     return {
         "models": [
             {"id": DEFAULT_GEMINI_MODEL, "name": "Gemini 3.5 Flash"},
             {"id": FALLBACK_GEMINI_MODEL, "name": "Gemini 3.1 Flash Lite"},
         ],
         "default_model": DEFAULT_GEMINI_MODEL,
-        "transcription_models": [
-            {"id": model_id, "name": name}
-            for model_id, name in SUPPORTED_TRANSCRIPTION_MODELS.items()
-        ],
-        "default_transcription_model": DEFAULT_TRANSCRIPTION_MODEL,
     }
 
 @app.post("/upload")
@@ -308,10 +288,7 @@ async def run_pipeline(request: PipelineRunRequest):
                 
                 from app.create.subagents.transcription.tools.transcribe_video import transcribe_video
                 
-                transcription_result = await transcribe_video(
-                    request.file_token,
-                    transcription_model=request.transcription_model,
-                )
+                transcription_result = await transcribe_video(request.file_token)
                 
                 if transcription_result.startswith("Error"):
                      raise Exception(transcription_result)

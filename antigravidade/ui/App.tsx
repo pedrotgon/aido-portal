@@ -228,7 +228,6 @@ const AppContent: React.FC = () => {
   // Settings State
   const [settings, setSettings] = useState<AppSettings>({
     agentModel: ProcessingMode.DEEP,
-    transcriptionModel: 'faster-whisper',
     autoDownloadManual: true,
     autoDownloadTranscript: true,
     themeMode: 'light'
@@ -612,7 +611,6 @@ const AppContent: React.FC = () => {
       fileToken: uploadResult.file_token ?? null,
       templateToken: uploadResult.template_token ?? null,
       instructions: finalInstructions || null,
-      transcriptionModel: settings.transcriptionModel,
     };
 
     await runSequentialPipeline(pipelinePayload);

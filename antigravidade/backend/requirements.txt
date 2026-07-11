@@ -5,10 +5,5 @@ python-dotenv
 google-generativeai
 pydantic
 faster-whisper
-transformers>=5.8
-torch>=2.6
-torchaudio>=2.6
-soundfile>=0.13
-accelerate>=1.0
 docxtpl
 python-multipart

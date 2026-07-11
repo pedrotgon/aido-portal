@@ -29,16 +29,17 @@ O Aido é uma aplicação full-stack que utiliza uma arquitetura híbrida:
     .venv\Scripts\activate
 
     # Instalar dependências
-    pip install -r antigravidade/requirements.txt
+    pip install -r antigravidade/backend/requirements.txt
     ```
 
 3.  **Configurar Variáveis de Ambiente:**
-    Crie um arquivo `.env` na pasta `antigravidade/` com o seguinte conteúdo:
+    Crie o arquivo `.env` na pasta `antigravidade/` a partir do exemplo:
+    ```powershell
+    copy antigravidade\.env.example antigravidade\.env
+    ```
+    Depois preencha ao menos:
     ```env
     GOOGLE_API_KEY=sua_chave_aqui
-    # Opcional: Configurações do Azure AD se for usar login real
-    # AZURE_CLIENT_ID=...
-    # AZURE_TENANT_ID=...
     ```
 
 4.  **Configurar Frontend:**
