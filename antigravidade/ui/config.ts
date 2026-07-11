@@ -4,10 +4,10 @@
 
 export const CONFIG = {
   // Agent Configuration
-  AGENT_MODEL_NAME: "gemini-3-pro-preview", // The 'Deep' reasoning agent
+  AGENT_MODEL_NAME: "gemini-3.5-flash",
   
   // Local Transcription Simulation (Simulating Whisper + FFMPEG)
-  TRANSCRIPTION_MODEL: "gemini-2.5-flash", 
+  TRANSCRIPTION_MODEL: "faster-whisper-small",
   
   // App Settings
   APP_NAME: "Aido",

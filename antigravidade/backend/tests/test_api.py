@@ -1,34 +1,32 @@
-import pytest
+import os
+
 from fastapi.testclient import TestClient
-from unittest.mock import MagicMock, patch
-from app.main import app
+
+from app.server import app
+
 
 client = TestClient(app)
 
-@pytest.fixture
-def mock_pipeline():
-    with patch("app.api.endpoints.pipeline.PipelineService") as mock:
-        yield mock
 
-def test_upload_file_success(mock_pipeline):
-    # Mock the pipeline processing
-    mock_instance = mock_pipeline.return_value
-    mock_instance.process_file.return_value = {"id": "123", "status": "processing"}
-    
-    files = {"file": ("test.mp4", b"fake video content", "video/mp4")}
-    response = client.post("/api/pipeline/upload", files=files)
-    
-    assert response.status_code == 200
-    assert response.json()["status"] == "processing"
+def test_health_and_model_config():
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+    assert health.json()["adk"] == "ready"
 
-def test_get_manual_content(mock_pipeline):
-    mock_instance = mock_pipeline.return_value
-    mock_instance.get_result.return_value = {
-        "content": "# Manual\n\nTest content",
-        "status": "completed"
-    }
-    
-    response = client.get("/api/pipeline/123/content")
-    
+    config = client.get("/system/config")
+    assert config.status_code == 200
+    assert config.json()["default_model"] == "gemini-3.5-flash"
+
+
+def test_upload_uses_safe_server_path():
+    response = client.post(
+        "/upload",
+        files={"file": ("audio teste.mp3", b"audio", "audio/mpeg")},
+        data={"doc_id": "doc/123"},
+    )
     assert response.status_code == 200
-    assert "Manual" in response.json()["content"]
+    payload = response.json()
+    assert payload["filename"] == "audio teste.mp3"
+    assert os.path.exists(payload["file_token"])
+    assert os.path.dirname(payload["file_token"]).endswith("data/entrada")

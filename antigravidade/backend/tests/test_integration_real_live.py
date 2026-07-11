@@ -87,11 +87,11 @@ def test_real_upload_endpoint():
     json_resp = response.json()
     
     assert json_resp["filename"] == filename
-    assert os.path.exists(os.path.join(UPLOAD_DIR, filename))
+    assert os.path.exists(json_resp["file_token"])
     
     # Cleanup
     try:
-        os.remove(os.path.join(UPLOAD_DIR, filename))
+        os.remove(json_resp["file_token"])
     except:
         pass
 

@@ -228,7 +228,7 @@ const AppContent: React.FC = () => {
   // Settings State
   const [settings, setSettings] = useState<AppSettings>({
     agentModel: ProcessingMode.DEEP,
-    transcriptionModel: 'gemini-2.5-flash',
+    transcriptionModel: 'faster-whisper',
     autoDownloadManual: true,
     autoDownloadTranscript: true,
     themeMode: 'light'
@@ -341,7 +341,10 @@ const AppContent: React.FC = () => {
     setActiveDocId(null);
   };
 
-  const MEDIA_MIME_WHITELIST = ['audio/mpeg', 'audio/mp3', 'video/mp4'];
+  const MEDIA_MIME_WHITELIST = [
+    'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a',
+    'audio/wav', 'audio/x-wav', 'audio/webm', 'video/mp4'
+  ];
   const canSubmitUpload = !!(uploadFile || uploadInstructions.trim() || uploadTranscript);
 
   const addLog = (msg: string) => {
@@ -500,6 +503,8 @@ const AppContent: React.FC = () => {
         console.error("Pipeline Error:", err);
         addLog("ERRO CRÍTICO: Conexão perdida com o pipeline.");
         setPipelineStage(PipelineStage.IDLE);
+        setDocuments(prev => prev.map(d => d.id === payload.docId ? { ...d, status: 'error' } : d));
+        setIsProcessingUpload(false);
         setSystemStatus(prev => ({
           ...prev,
           adk: 'ready',
@@ -602,10 +607,12 @@ const AppContent: React.FC = () => {
 
     const pipelinePayload: PipelineRunPayload = {
       docId,
+      title: docName,
       textContent: uploadResult.text_content || undefined,
       fileToken: uploadResult.file_token ?? null,
       templateToken: uploadResult.template_token ?? null,
       instructions: finalInstructions || null,
+      transcriptionModel: settings.transcriptionModel,
     };
 
     await runSequentialPipeline(pipelinePayload);
@@ -771,7 +778,7 @@ const AppContent: React.FC = () => {
                   <div className="relative">
                     <input
                       type="file"
-                      accept=".mp3,.mp4"
+                      accept=".mp3,.m4a,.wav,.webm,.mp4"
                       onChange={(e) => {
                         const fileCandidate = e.target.files?.[0] || null;
                         if (fileCandidate) {

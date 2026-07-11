@@ -3,15 +3,22 @@ import uvicorn
 import asyncio
 import shutil
 import json
+import re
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 from pydantic import BaseModel
 from dotenv import load_dotenv
+from google.genai import types
+from app.services.llm_provider import generate_ibm_text
 
-# Load environment variables
-load_dotenv(dotenv_path="../../.env")
+# Load environment variables from the Aido project, regardless of the shell cwd.
+ENV_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.env"))
+load_dotenv(dotenv_path=ENV_PATH)
+DEFAULT_GEMINI_MODEL = os.getenv("AIDO_GEMINI_MODEL", "gemini-3.5-flash")
+FALLBACK_GEMINI_MODEL = os.getenv("AIDO_GEMINI_FALLBACK_MODEL", "gemini-3.1-flash-lite")
+LLM_PROVIDER = os.getenv("AIDO_LLM_PROVIDER", "google").lower()
 
 # Add project root to PATH for ffmpeg
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../"))
@@ -65,82 +72,170 @@ manuals_db = {}
 # --- Pydantic Models ---
 class PipelineRunRequest(BaseModel):
     doc_id: str
+    title: Optional[str] = None
     text_content: Optional[str] = None
     file_token: Optional[str] = None
     template_token: Optional[str] = None # New
     instructions: Optional[str] = None
+    transcription_model: Optional[str] = None
 
 class ManualUpdate(BaseModel):
     content: str
 
 def build_docx_from_markdown(content: str, output_path: str):
-    """Helper to generate a clean DOCX from Markdown content."""
+    """Generate a readable DOCX using the core ABNT presentation conventions."""
     from docx import Document
-    from docx.shared import Pt, RGBColor
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Cm, Pt
     
     doc = Document()
+
+    section = doc.sections[0]
+    section.page_width = Cm(21)
+    section.page_height = Cm(29.7)
+    section.top_margin = Cm(3)
+    section.left_margin = Cm(3)
+    section.right_margin = Cm(2)
+    section.bottom_margin = Cm(2)
+
+    normal = doc.styles["Normal"]
+    normal.font.name = "Arial"
+    normal.font.size = Pt(12)
+    normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    normal.paragraph_format.line_spacing = 1.5
+    normal.paragraph_format.first_line_indent = Cm(1.25)
+    normal.paragraph_format.space_after = Pt(0)
+
+    for style_name in ("Title", "Heading 1", "Heading 2", "Heading 3"):
+        style = doc.styles[style_name]
+        style.font.name = "Arial"
+        style.font.color.rgb = None
+        style.font.bold = True
+        style.paragraph_format.keep_with_next = True
+        style.paragraph_format.space_before = Pt(18 if style_name == "Heading 1" else 12)
+        style.paragraph_format.space_after = Pt(6)
+    doc.styles["Title"].font.size = Pt(16)
+    doc.styles["Heading 1"].font.size = Pt(12)
+    doc.styles["Heading 2"].font.size = Pt(12)
+
+    footer = section.footer.paragraphs[0]
+    footer.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    field = OxmlElement("w:fldSimple")
+    field.set(qn("w:instr"), "PAGE")
+    footer._p.append(field)
+
+    def add_inline_markdown(paragraph, text: str):
+        chunks = re.split(r"(\*\*.+?\*\*)", text)
+        for chunk in chunks:
+            if chunk.startswith("**") and chunk.endswith("**"):
+                run = paragraph.add_run(chunk[2:-2])
+                run.bold = True
+            elif chunk:
+                paragraph.add_run(chunk)
+
+    def add_body_paragraph(text: str, style=None, first_indent=True):
+        paragraph = doc.add_paragraph(style=style)
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        paragraph.paragraph_format.line_spacing = 1.5
+        paragraph.paragraph_format.first_line_indent = Cm(1.25) if first_indent else Cm(0)
+        paragraph.paragraph_format.space_after = Pt(0)
+        add_inline_markdown(paragraph, text)
+        return paragraph
     
     lines = content.split('\n')
-    for line in lines:
-        line = line.strip()
+    for raw_line in lines:
+        indentation = len(raw_line) - len(raw_line.lstrip())
+        line = raw_line.strip()
         if not line:
             continue
             
         if line.startswith('# '):
-            # Title
-            p = doc.add_heading(line[2:], 0)
-            run = p.runs[0]
-            run.font.color.rgb = RGBColor(0, 86, 145) # Bosch Blue
+            p = doc.add_paragraph()
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.space_before = Pt(0)
+            p.paragraph_format.space_after = Pt(24)
+            run = p.add_run(line[2:].strip())
+            run.font.name = "Arial"
+            run.font.size = Pt(16)
+            run.font.bold = True
         elif line.startswith('## '):
-            # Heading 1
-            p = doc.add_heading(line[3:], 1)
-            run = p.runs[0]
-            run.font.color.rgb = RGBColor(0, 0, 0) # Black
+            doc.add_heading(line[3:].strip().upper(), 1)
         elif line.startswith('### '):
-            # Heading 2
-            doc.add_heading(line[4:], 2)
+            doc.add_heading(line[4:].strip(), 2)
+        elif re.match(r"^\d+[.)]\s+", line):
+            text = re.sub(r"^\d+[.)]\s+", "", line)
+            add_body_paragraph(text, style="List Number", first_indent=False)
         elif line.startswith('- ') or line.startswith('* '):
-            # List item
-            doc.add_paragraph(line[2:], style='List Bullet')
+            style = "List Bullet 2" if indentation >= 2 else "List Bullet"
+            add_body_paragraph(line[2:], style=style, first_indent=False)
         else:
-            # Normal text
-            doc.add_paragraph(line)
+            add_body_paragraph(line)
     
     doc.save(output_path)
     return output_path
 
-class SimpleMessage:
-    def __init__(self, text, role="user"):
-        self.role = role
-        self.parts = [{"text": text}]
-    def model_copy(self, **kwargs):
-        return self
-
 # --- Helper to run an ad-hoc agent ---
-async def run_adhoc_agent(name: str, instruction: str, content: str, model: str = "gemini-2.5-flash") -> str:
-    agent = Agent(name=name, model=model, instruction=instruction)
-    runner = InMemoryRunner(agent=agent, app_name=name)
-    
-    # Create session
-    session_id = f"sess_{name}_{os.urandom(4).hex()}"
-    await runner.session_service.create_session(session_id=session_id, user_id="system", app_name=name)
-    
-    msg = SimpleMessage(content)
-    response_text = ""
-    
-    async for event in runner.run_async(user_id="system", session_id=session_id, new_message=msg):
-        # Assuming event has content.parts[0].text or similar
-        # Inspecting event structure from previous tests might be needed if this fails.
-        # But usually event.content.parts[0].text is standard.
-        # Let's try to extract text safely.
-        try:
-            if hasattr(event, 'content') and event.content:
-                 if hasattr(event.content, 'parts') and event.content.parts:
-                     response_text += event.content.parts[0].text
-        except Exception:
-            pass
-            
-    return response_text
+async def run_adhoc_agent(name: str, instruction: str, content: str, model: str = DEFAULT_GEMINI_MODEL) -> str:
+    if LLM_PROVIDER == "ibm":
+        response = await generate_ibm_text(
+            name=name, instruction=instruction, content=content, model=model
+        )
+        if not response.strip():
+            raise RuntimeError(f"O provedor IBM não retornou conteúdo para {name}.")
+        return response
+
+    msg = types.Content(role="user", parts=[types.Part(text=content)])
+    model_candidates = [model]
+    if FALLBACK_GEMINI_MODEL and FALLBACK_GEMINI_MODEL != model:
+        model_candidates.append(FALLBACK_GEMINI_MODEL)
+    last_error = None
+
+    for candidate in model_candidates:
+        for attempt in range(2):
+            agent = Agent(
+                name=name,
+                model=candidate,
+                instruction=instruction,
+                generate_content_config=types.GenerateContentConfig(temperature=0.1),
+            )
+            runner = InMemoryRunner(agent=agent, app_name=name)
+            session_id = f"sess_{name}_{os.urandom(4).hex()}"
+            await runner.session_service.create_session(
+                session_id=session_id, user_id="system", app_name=name
+            )
+            response_text = ""
+
+            try:
+                async for event in runner.run_async(
+                    user_id="system", session_id=session_id, new_message=msg
+                ):
+                    if not event.content or not event.content.parts:
+                        continue
+                    event_text = "".join(part.text or "" for part in event.content.parts)
+                    if event_text and event.is_final_response():
+                        response_text = event_text
+                if response_text.strip():
+                    return response_text
+                last_error = RuntimeError(f"O agente {name} não retornou conteúdo textual.")
+            except Exception as exc:
+                last_error = exc
+                status_code = getattr(exc, "status_code", None)
+                error_text = str(exc)
+                is_quota_error = status_code == 429 or "429" in error_text or "RESOURCE_EXHAUSTED" in error_text
+                retryable = is_quota_error or status_code in {500, 502, 503, 504}
+                if not retryable:
+                    raise
+                # Daily/request quota will not recover by repeating the same model.
+                # Move immediately to the configured fallback model.
+                if is_quota_error:
+                    break
+            await asyncio.sleep(2 * (attempt + 1))
+
+    raise RuntimeError(
+        f"O agente {name} ficou indisponível após tentativas com os modelos configurados: {last_error}"
+    )
 
 # --- Endpoints ---
 
@@ -150,28 +245,43 @@ def health_check():
     return {
         "status": "ok", 
         "agent": "Aido Orchestrator",
-        "postgres": "active",
-        "whisper": "active",
-        "adk": "active",
+        "postgres": "inactive",
+        "whisper": "ready",
+        "adk": "ready" if os.getenv("GOOGLE_API_KEY") else "error",
         "auth": "active"
     }
 
 @app.get("/system/config")
 def system_config():
+    from app.create.subagents.transcription.tools.transcribe_video import (
+        DEFAULT_TRANSCRIPTION_MODEL,
+        SUPPORTED_TRANSCRIPTION_MODELS,
+    )
     return {
-        "models": [{"id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash"}],
-        "default_model": "gemini-2.5-flash"
+        "models": [
+            {"id": DEFAULT_GEMINI_MODEL, "name": "Gemini 3.5 Flash"},
+            {"id": FALLBACK_GEMINI_MODEL, "name": "Gemini 3.1 Flash Lite"},
+        ],
+        "default_model": DEFAULT_GEMINI_MODEL,
+        "transcription_models": [
+            {"id": model_id, "name": name}
+            for model_id, name in SUPPORTED_TRANSCRIPTION_MODELS.items()
+        ],
+        "default_transcription_model": DEFAULT_TRANSCRIPTION_MODEL,
     }
 
 @app.post("/upload")
 async def upload_file(file: UploadFile = File(...), doc_id: str = Form(...)):
     try:
-        file_path = os.path.join(UPLOAD_DIR, file.filename)
+        original_filename = os.path.basename(file.filename or "arquivo")
+        safe_filename = re.sub(r"[^A-Za-z0-9._-]+", "_", original_filename)
+        safe_doc_id = re.sub(r"[^A-Za-z0-9_-]+", "_", doc_id)
+        file_path = os.path.join(UPLOAD_DIR, f"{safe_doc_id}_{safe_filename}")
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
         
         return {
-            "filename": file.filename,
+            "filename": original_filename,
             "transcription": "",
             "text_content": "",
             "file_token": file_path
@@ -198,7 +308,10 @@ async def run_pipeline(request: PipelineRunRequest):
                 
                 from app.create.subagents.transcription.tools.transcribe_video import transcribe_video
                 
-                transcription_result = await transcribe_video(request.file_token)
+                transcription_result = await transcribe_video(
+                    request.file_token,
+                    transcription_model=request.transcription_model,
+                )
                 
                 if transcription_result.startswith("Error"):
                      raise Exception(transcription_result)
@@ -227,11 +340,18 @@ async def run_pipeline(request: PipelineRunRequest):
             if request.instructions and request.instructions != current_context:
                 current_context += f"\n\nINSTRUÇÕES ADICIONAIS:\n{request.instructions}"
 
+            source_context = current_context
+
             # --- STEP 2: STRUCTURING ---
             yield f'event: progress\ndata: {{"stage": "STRUCTURING", "progress": 40, "log": "Estruturando conteúdo..."}}\n\n'
             
             print(f"[DEBUG] Before Structuring - Length: {len(current_context)}, Preview: {current_context[:200]}")
-            structuring_prompt = f"Organize o seguinte texto em capítulos e fluxos:\n\n{current_context}"
+            structuring_prompt = (
+                "Organize fielmente o conteúdo a seguir em uma estrutura lógica de manual. "
+                "Não invente fatos, etapas, riscos ou requisitos ausentes. Preserve nomes, "
+                "números e decisões do áudio. Sinalize lacunas como [VALIDAR].\n\n"
+                f"CONTEÚDO:\n{current_context}"
+            )
             structured_text = await run_adhoc_agent("StructuringAgent", "Você é um especialista em estruturação de manuais técnicos.", structuring_prompt)
             current_context = structured_text
             print(f"[DEBUG] After Structuring - Length: {len(current_context)}, Preview: {current_context[:200]}")
@@ -241,8 +361,13 @@ async def run_pipeline(request: PipelineRunRequest):
             # --- STEP 3: MASTERING ---
             yield f'event: progress\ndata: {{"stage": "MASTERING", "progress": 65, "log": "Aplicando diretrizes Bosch..."}}\n\n'
             
-            mastering_prompt = f"Ajuste o tom técnico e terminologia Bosch do seguinte texto:\n\n{current_context}"
-            mastered_text = await run_adhoc_agent("MasteringAgent", "Você é um especialista em diretrizes da Bosch. Use tom técnico e formal.", mastering_prompt)
+            mastering_prompt = (
+                "Revise o texto técnico abaixo sem alterar seu sentido. Priorize precisão, "
+                "clareza, rastreabilidade e linguagem impessoal. Não atribua normas, políticas "
+                "ou terminologia corporativa que não estejam na fonte.\n\n"
+                f"CONTEÚDO:\n{current_context}"
+            )
+            mastered_text = await run_adhoc_agent("MasteringAgent", "Você é um revisor técnico rigoroso e não inventa informações.", mastering_prompt)
             current_context = mastered_text
             print(f"[DEBUG] After Mastering - Length: {len(current_context)}, Preview: {current_context[:200]}")
             
@@ -305,21 +430,55 @@ async def run_pipeline(request: PipelineRunRequest):
                 if writer_result["status"] == "success":
                     manual_docx_path = f"/data/saida/docx/{os.path.basename(writer_result['output_path'])}"
                 else:
-                    yield f'event: progress\ndata: {{"stage": "WRITER", "progress": 95, "log": "Erro no template: {writer_result.get('message')}"}}\n\n'
+                    template_error = writer_result.get("message", "erro desconhecido")
+                    payload = json.dumps({
+                        "stage": "WRITER",
+                        "progress": 95,
+                        "log": f"Erro no template: {template_error}",
+                    })
+                    yield f"event: progress\ndata: {payload}\n\n"
 
             else:
                 # --- STANDARD MODE (Markdown) ---
                 yield f'event: progress\ndata: {{"stage": "JSON_CONVERTER", "progress": 82, "log": "Gerando manual padrão (Markdown)..."}}\n\n'
                 
                 markdown_prompt = (
-                    "Você é um redator técnico sênior da Bosch.\n"
-                    "Escreva o manual final completo em formato Markdown estruturado.\n"
-                    "Use '# Título', '## Capítulos', listas e negrito.\n"
-                    "Não use blocos de código ou JSON. Apenas o texto do documento.\n\n"
-                    f"CONTEÚDO DE ENTRADA:\n{current_context}"
+                    "Você é um redator técnico sênior. Produza um manual fiel à fonte, "
+                    "extremamente legível e pronto para formatação segundo convenções ABNT.\n"
+                    "Use '# Título', '## SEÇÕES NUMERADAS', '### Subseções', listas e negrito.\n"
+                    "Inclua, quando sustentados pela fonte: objetivo, escopo, pré-requisitos, "
+                    "procedimento passo a passo, pontos de atenção, validação e referências.\n"
+                    "REGRA CRÍTICA: a TRANSCRIÇÃO ORIGINAL abaixo é a única fonte factual. "
+                    "Não amplie escopo, frequência, obrigatoriedade, público, risco, norma ou "
+                    "procedimento. Não inclua afirmações genéricas de conformidade.\n"
+                    "As NOTAS EDITORIAIS servem apenas para organização e nunca superam a fonte.\n"
+                    "Marque qualquer lacuna indispensável como [VALIDAR], sem preenchê-la.\n"
+                    "Não use blocos de código ou JSON. Entregue somente o documento.\n"
+                    f"TÍTULO DEFINIDO PELO USUÁRIO: {request.title or '[não informado]'}\n"
+                    "Se houver título definido, reproduza-o exatamente no título do manual. "
+                    "Se não houver, crie um título curto sustentado pelo tema da fonte, sem [VALIDAR].\n\n"
+                    f"TRANSCRIÇÃO ORIGINAL:\n{source_context}\n\n"
+                    f"NOTAS EDITORIAIS:\n{current_context}"
                 )
                 
                 markdown_text = await run_adhoc_agent("WriterAgent", "Você é um redator técnico experiente.", markdown_prompt)
+
+                yield f'event: progress\ndata: {{"stage": "JSON_CONVERTER", "progress": 87, "log": "Auditando fidelidade factual..."}}\n\n'
+                audit_prompt = (
+                    "Compare o RASCUNHO com a TRANSCRIÇÃO ORIGINAL e devolva o documento corrigido.\n"
+                    "Remova toda afirmação, exemplo, adjetivo, frequência, urgência, escopo, "
+                    "obrigação, norma ou procedimento que não esteja sustentado pela transcrição.\n"
+                    "Não transforme sugestões em fatos. Campos [VALIDAR] podem indicar somente "
+                    "o dado ausente, sem exemplos de possíveis respostas.\n"
+                    "Preserve a estrutura Markdown e responda apenas com o manual corrigido.\n\n"
+                    f"TRANSCRIÇÃO ORIGINAL:\n{source_context}\n\n"
+                    f"RASCUNHO:\n{markdown_text}"
+                )
+                markdown_text = await run_adhoc_agent(
+                    "FactualAuditor",
+                    "Você é um auditor factual conservador. Na dúvida, remova ou marque [VALIDAR].",
+                    audit_prompt,
+                )
                 markdown_content_for_ui = markdown_text
                 
                 # Generate DOCX from Markdown
@@ -339,7 +498,10 @@ async def run_pipeline(request: PipelineRunRequest):
         except Exception as e:
             import traceback
             traceback.print_exc()
-            yield f'event: error\ndata: {{"message": "{str(e)}"}}\n\n'
+            message = str(e)
+            if "429" in message or "RESOURCE_EXHAUSTED" in message:
+                message = "Limite diário da API Google atingido. Tente novamente mais tarde ou use o provedor local."
+            yield f'event: error\ndata: {json.dumps({"message": message})}\n\n'
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 

@@ -30,9 +30,16 @@ class Settings:
     PROMPTS_DIR: Path = BASE_DIR / "app" / "prompts"
     
     # Whisper
-    WHISPER_MODEL: str = os.getenv("AIDO_WHISPER_MODEL", "tiny")
+    WHISPER_MODEL: str = os.getenv("AIDO_WHISPER_MODEL", "small")
     WHISPER_DEVICE: str = os.getenv("AIDO_WHISPER_DEVICE", "cpu")
     WHISPER_COMPUTE: str = os.getenv("AIDO_WHISPER_COMPUTE", "int8")
+
+    # Local speech transcription
+    TRANSCRIPTION_MODEL: str = os.getenv("AIDO_TRANSCRIPTION_MODEL", "faster-whisper")
+    GRANITE_MODEL: str = os.getenv("AIDO_GRANITE_MODEL", "ibm-granite/granite-speech-4.1-2b")
+    GRANITE_PLUS_MODEL: str = os.getenv("AIDO_GRANITE_PLUS_MODEL", "ibm-granite/granite-speech-4.1-2b-plus")
+    GRANITE_DEVICE: str = os.getenv("AIDO_GRANITE_DEVICE", "auto")
+    GRANITE_MAX_NEW_TOKENS: int = int(os.getenv("AIDO_GRANITE_MAX_NEW_TOKENS", "4000"))
     
     # Google
     GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY")

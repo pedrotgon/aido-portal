@@ -47,6 +47,11 @@ export interface User {
   role?: string;
 }
 
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
 export interface ManualDraft {
   content: string;
   updatedAt?: string | null;
@@ -62,8 +67,8 @@ export interface AppSettings {
 }
 
 export enum ProcessingMode {
-  FAST = 'gemini-2.5-flash',
-  DEEP = 'gemini-3-pro-preview',
+  FAST = 'gemini-3.1-flash-lite',
+  DEEP = 'gemini-3.5-flash',
 }
 
 export type ViewState = 'login' | 'dashboard' | 'workspace' | 'settings';

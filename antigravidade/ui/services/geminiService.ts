@@ -15,6 +15,8 @@ export interface SystemStatus {
 export interface SystemConfig {
   models: { id: string; name: string }[];
   default_model: string;
+  transcription_models?: { id: string; name: string }[];
+  default_transcription_model?: string;
 }
 
 /**
@@ -100,10 +102,12 @@ export const uploadDocument = async (
  */
 export interface PipelineRunPayload {
   docId: string;
+  title?: string;
   textContent?: string;
   fileToken?: string | null;
   templateToken?: string | null; // New: Template file path
   instructions?: string | null;
+  transcriptionModel?: string | null;
 }
 
 export const runPipelineSSE = (
@@ -116,10 +120,12 @@ export const runPipelineSSE = (
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       doc_id: payload.docId,
+      title: payload.title,
       text_content: payload.textContent,
       file_token: payload.fileToken,
       template_token: payload.templateToken, // Send to backend
       instructions: payload.instructions,
+      transcription_model: payload.transcriptionModel,
     })
   }).then(async response => {
     if (!response.ok || !response.body) throw new Error("Pipeline start failed");

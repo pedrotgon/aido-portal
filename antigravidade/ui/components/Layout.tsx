@@ -91,11 +91,11 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, activeView, o
         <div className="flex items-center gap-8">
           {/* Brand Logo Area - Rigid Box */}
           <div className="flex items-center gap-3 group cursor-default">
-            <div className="relative w-8 h-8 flex items-center justify-center bg-[#005691] text-white font-bold text-lg overflow-hidden shadow-sm group-hover:bg-[#004475] transition-colors">
-              {/* Supergraphic Strip on top of Logo */}
-              <div className="absolute top-0 left-0 right-0 h-1" style={{ background: THEME.colors.supergraphic }}></div>
-              A
-            </div>
+            <img
+              src="/brand/bosch-logo.svg"
+              alt="Bosch"
+              className="w-[92px] h-auto object-contain"
+            />
             <div className="flex flex-col leading-none">
               <span className="text-lg font-bold text-[#1C1C1C] tracking-tight">Aido</span>
               <span className="text-[9px] text-gray-500 uppercase tracking-[0.2em] font-medium">Automação</span>
