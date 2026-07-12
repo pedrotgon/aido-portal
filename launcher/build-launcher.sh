@@ -1,7 +1,7 @@
 #!/bin/zsh
 set -euo pipefail
 
-ROOT="/Users/pedrotgon/Developer/Aido"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/dist/Aido Portal.app"
 CONTENTS="$APP/Contents"
 
