@@ -70,7 +70,7 @@ export enum ProcessingMode {
   DEEP = 'gemini-3.5-flash',
 }
 
-export type ViewState = 'login' | 'dashboard' | 'workspace' | 'settings';
+export type ViewState = 'dashboard' | 'workspace' | 'settings';
 
 export type NodeStatus = 'active' | 'ready' | 'inactive' | 'error';
 
@@ -78,5 +78,4 @@ export interface SystemStatus {
   postgres: NodeStatus;
   whisper: NodeStatus;
   adk: NodeStatus;
-  auth: NodeStatus;
 }

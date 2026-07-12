@@ -15,6 +15,6 @@ export const CONFIG = {
   ENV: "development",
   
   // Simulated Backend Config
-  API_BASE_URL: "http://localhost:8000",
+  API_BASE_URL: import.meta.env.VITE_API_URL || "",
   DB_CONNECTION_STRING: "postgresql://user:pass@localhost:5432/aido_db"
 };

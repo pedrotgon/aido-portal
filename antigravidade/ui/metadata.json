@@ -1,6 +1,6 @@
 {
   "name": "Aido - Intelligent Document Automation",
-  "description": "A robust document automation platform leveraging Gemini models for transcription, analysis, and intelligent chat. Integrates simulated Microsoft SSO and local processing workflows.",
+  "description": "Document automation platform using Gemini models and local transcription workflows.",
   "requestFramePermissions": [
     "microphone"
   ]

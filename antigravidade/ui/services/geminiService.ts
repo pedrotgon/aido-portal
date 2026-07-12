@@ -3,13 +3,12 @@ import { CONFIG } from "../config";
 
 // URL do Backend Local (via Proxy ou direto)
 // URL do Backend Local (via Proxy ou direto)
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_URL = import.meta.env.VITE_API_URL || "";
 
 export interface SystemStatus {
   postgres: NodeStatus;
   whisper: NodeStatus;
   adk: NodeStatus;
-  auth: NodeStatus;
 }
 
 export interface SystemConfig {
@@ -40,7 +39,7 @@ export const getSystemStatus = async (): Promise<SystemStatus> => {
     return await res.json();
   } catch (e) {
     console.error(e);
-    return { postgres: 'error', whisper: 'error', adk: 'error', auth: 'error' };
+    return { postgres: 'error', whisper: 'error', adk: 'error' };
   }
 };
 

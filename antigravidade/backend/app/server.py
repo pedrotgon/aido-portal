@@ -4,6 +4,8 @@ import asyncio
 import shutil
 import json
 import re
+import hmac
+import secrets
 from typing import Optional
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
@@ -37,6 +39,19 @@ from google.adk.agents import Agent
 from fastapi.staticfiles import StaticFiles
 
 app = FastAPI(title="Aido Agent API")
+
+ACCESS_PASSWORD = os.getenv("AIDO_ACCESS_PASSWORD", "")
+ACCESS_SESSION = os.getenv("AIDO_ACCESS_SESSION", secrets.token_urlsafe(32))
+
+@app.middleware("http")
+async def require_session(request: Request, call_next):
+    """Protect every API and generated file when the launcher enables access control."""
+    if not ACCESS_PASSWORD or request.url.path in {"/health", "/auth/status", "/auth/login"}:
+        return await call_next(request)
+    supplied = request.cookies.get("aido_session", "")
+    if not hmac.compare_digest(supplied, ACCESS_SESSION):
+        return JSONResponse(status_code=401, content={"detail": "Autenticação necessária"})
+    return await call_next(request)
 
 # Configure CORS
 app.add_middleware(
@@ -78,6 +93,9 @@ class PipelineRunRequest(BaseModel):
 
 class ManualUpdate(BaseModel):
     content: str
+
+class LoginRequest(BaseModel):
+    password: str
 
 def build_docx_from_markdown(content: str, output_path: str):
     """Generate a readable DOCX using the core ABNT presentation conventions."""
@@ -228,6 +246,24 @@ async def run_adhoc_agent(name: str, instruction: str, content: str, model: str 
 
 # --- Endpoints ---
 
+@app.get("/auth/status")
+def auth_status(request: Request):
+    authenticated = not ACCESS_PASSWORD or hmac.compare_digest(
+        request.cookies.get("aido_session", ""), ACCESS_SESSION
+    )
+    return {"required": bool(ACCESS_PASSWORD), "authenticated": authenticated}
+
+@app.post("/auth/login")
+def auth_login(payload: LoginRequest):
+    if ACCESS_PASSWORD and not hmac.compare_digest(payload.password, ACCESS_PASSWORD):
+        raise HTTPException(status_code=401, detail="Senha incorreta")
+    response = JSONResponse({"authenticated": True})
+    response.set_cookie(
+        "aido_session", ACCESS_SESSION, httponly=True, secure=True,
+        samesite="strict", max_age=60 * 60 * 12
+    )
+    return response
+
 @app.get("/health")
 @app.get("/system/status")
 def health_check():
@@ -236,8 +272,7 @@ def health_check():
         "agent": "Aido Orchestrator",
         "postgres": "inactive",
         "whisper": "ready",
-        "adk": "ready" if os.getenv("GOOGLE_API_KEY") else "error",
-        "auth": "active"
+        "adk": "ready" if os.getenv("GOOGLE_API_KEY") else "error"
     }
 
 @app.get("/system/config")
@@ -536,4 +571,4 @@ async def convert_to_docx(update: ManualUpdate):
         raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
-    uvicorn.run("app.server:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("app.server:app", host="127.0.0.1", port=int(os.getenv("AIDO_PORT", "8000")), reload=False)

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Aido</title>
+  <defs>
+    <linearGradient id="spectrum" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#cf0017"/>
+      <stop offset=".22" stop-color="#d90025"/>
+      <stop offset=".38" stop-color="#8e2ca8"/>
+      <stop offset=".58" stop-color="#0066a1"/>
+      <stop offset=".82" stop-color="#00a2b8"/>
+      <stop offset="1" stop-color="#78be20"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="8" fill="#075b91"/>
+  <rect width="512" height="68" rx="8" fill="url(#spectrum)"/>
+  <rect y="60" width="512" height="16" fill="url(#spectrum)"/>
+  <path fill="#fff" d="M270 174h-48L137 390h55l17-49h75l17 49h57l-88-216Zm-47 122 23-68 24 68h-47Z"/>
+</svg>

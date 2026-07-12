@@ -1,18 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { PublicClientApplication } from "@azure/msal-browser";
-import { MsalProvider, useMsal, useIsAuthenticated } from "@azure/msal-react";
-import { msalConfig, loginRequest } from './authConfig';
 import Layout from './components/Layout';
 import Button from './components/Button';
 import ManualEditor from './components/ManualEditor';
 import SettingsPage from './components/SettingsPage';
 import { User, AidoDocument, DocumentType, ViewState, AppSettings, ProcessingMode, PipelineStage, ManualDraft, SystemStatus } from './types';
-import { MOCK_USER, THEME } from './constants';
+import { MOCK_USER } from './constants';
 import { CONFIG } from './config';
 import { uploadDocument, getSystemStatus, getSystemConfig, runPipelineSSE, PipelineRunPayload, fetchManual, saveManualContent } from './services/geminiService';
-
-// Initialize MSAL outside component
-const msalInstance = new PublicClientApplication(msalConfig);
 
 // --- Components ---
 
@@ -216,12 +210,9 @@ const PipelineMonitor = ({ stage, progress, logs }: { stage: PipelineStage; prog
 };
 
 const AppContent: React.FC = () => {
-  const { instance, accounts } = useMsal();
-  const isAuthenticated = useIsAuthenticated();
-
   // Application State
-  const [user, setUser] = useState<User | null>(null);
-  const [view, setView] = useState<ViewState>('login');
+  const [user] = useState<User>(MOCK_USER);
+  const [view, setView] = useState<ViewState>('dashboard');
   const [documents, setDocuments] = useState<AidoDocument[]>([]);
   const [activeDocId, setActiveDocId] = useState<string | null>(null);
 
@@ -257,24 +248,6 @@ const AppContent: React.FC = () => {
   const [manualDrafts, setManualDrafts] = useState<Record<string, ManualDraft>>({});
   const [isSavingManual, setIsSavingManual] = useState(false);
   const downloadTrackerRef = useRef<Record<string, { manual?: boolean; transcript?: boolean }>>({});
-
-  // Sync MSAL user to App state
-  useEffect(() => {
-    if (isAuthenticated && accounts[0]) {
-      const account = accounts[0];
-      setUser({
-        id: account.localAccountId,
-        name: account.name || "Usuário",
-        email: account.username,
-        avatar: "https://ui-avatars.com/api/?name=" + (account.name || "User"),
-        role: "admin" // Default role
-      });
-      setView('dashboard');
-    } else {
-      setUser(null);
-      setView('login');
-    }
-  }, [isAuthenticated, accounts]);
 
   // Resizable Logic
   const startResizing = React.useCallback(() => {
@@ -324,21 +297,6 @@ const AppContent: React.FC = () => {
   }, [documents, settings.autoDownloadManual, settings.autoDownloadTranscript]);
 
   // --- Actions ---
-
-  const handleLogin = async () => {
-    try {
-      await instance.loginPopup(loginRequest);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleLogout = () => {
-    instance.logoutPopup().catch(e => console.error(e));
-    setUser(null);
-    setView('login');
-    setActiveDocId(null);
-  };
 
   const MEDIA_MIME_WHITELIST = [
     'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a',
@@ -393,8 +351,7 @@ const AppContent: React.FC = () => {
   const [systemStatus, setSystemStatus] = useState<SystemStatus>({
     postgres: 'active',
     whisper: 'inactive',
-    adk: 'ready',
-    auth: 'active'
+    adk: 'ready'
   });
 
   // Fetch System Status periodically
@@ -704,8 +661,7 @@ const AppContent: React.FC = () => {
   return (
     <>
       <Layout
-        user={user || MOCK_USER}
-        onLogout={handleLogout}
+        user={user}
         activeView={view}
         onChangeView={(v) => {
           setView(v);
@@ -713,35 +669,6 @@ const AppContent: React.FC = () => {
         }}
         systemStatus={systemStatus}
       >
-        {/* LOGIN VIEW */}
-        {view === 'login' && (
-          <div className="flex-1 flex items-center justify-center relative overflow-hidden">
-            <div className="absolute inset-0 bg-dot-grid opacity-40 pointer-events-none"></div>
-            <div className="bg-white/80 backdrop-blur-md p-10 rounded-sm shadow-xl border border-gray-200 text-center max-w-md w-full relative z-10 animate-enter">
-              <div className="w-16 h-16 bg-[#005691] text-white text-3xl font-bold flex items-center justify-center mx-auto mb-6 shadow-md relative overflow-hidden">
-                <div className="absolute top-0 left-0 right-0 h-2" style={{ background: THEME.colors.supergraphic }}></div>
-                A
-              </div>
-              <h1 className="text-2xl font-light text-[#1C1C1C] mb-1 tracking-tight">Entrar no Aido</h1>
-              <p className="text-xs text-gray-500 font-mono mb-8 uppercase tracking-widest">Automação Inteligente de Documentos</p>
-
-              <Button
-                onClick={handleLogin}
-                className="w-full !bg-[#2F2F2F] !hover:bg-[#1C1C1C] !shadow-lg"
-                icon={<svg className="w-4 h-4" viewBox="0 0 23 23" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill="#f35325" d="M1 1h10v10H1z" /><path fill="#81bc06" d="M12 1h10v10H12z" /><path fill="#05a6f0" d="M1 12h10v10H1z" /><path fill="#ffba08" d="M12 12h10v10H12z" /></svg>}
-              >
-                Entrar com Microsoft
-              </Button>
-
-              <div className="mt-8 pt-6 border-t border-gray-200 flex flex-col gap-1">
-                <div className="text-[9px] text-gray-400 font-mono">ACESSO RESTRITO</div>
-                <div className="text-[9px] text-gray-400 font-mono">GS/OBR12-LA1</div>
-                <div className="text-[9px] text-gray-400 font-mono">Livro de Operações</div>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* UPLOAD MODAL */}
         {isUploadModalOpen && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -1037,10 +964,48 @@ const AppContent: React.FC = () => {
   );
 };
 
-const AppWithAuth = () => (
-  <MsalProvider instance={msalInstance}>
-    <AppContent />
-  </MsalProvider>
-);
+const ProtectedApp: React.FC = () => {
+  const [state, setState] = useState<'checking' | 'locked' | 'ready'>('checking');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
 
-export default AppWithAuth;
+  useEffect(() => {
+    fetch('/auth/status', { credentials: 'include' })
+      .then(response => response.json())
+      .then(data => setState(data.authenticated ? 'ready' : 'locked'))
+      .catch(() => setState('locked'));
+  }, []);
+
+  const login = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    const response = await fetch('/auth/login', {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    });
+    if (response.ok) setState('ready');
+    else setError('Senha incorreta. Copie a senha exibida no Aido Portal Launcher.');
+  };
+
+  if (state === 'ready') return <AppContent />;
+  return (
+    <main className="min-h-screen bg-[#f4f7f9] bg-dot-grid flex items-center justify-center p-6">
+      <section className="w-full max-w-sm bg-white border border-gray-200 shadow-xl p-8 text-center">
+        <img src="/brand/aido-icon.svg" alt="Aido" className="w-20 h-20 mx-auto mb-6 shadow-md" />
+        {state === 'checking' ? <p className="text-sm text-gray-500">Verificando acesso seguro...</p> : (
+          <form onSubmit={login}>
+            <h1 className="text-2xl font-semibold text-[#1c1c1c]">Aido Portal</h1>
+            <p className="mt-2 mb-6 text-sm text-gray-500">Digite a senha temporária desta sessão.</p>
+            <input autoFocus type="password" value={password} onChange={e => setPassword(e.target.value)}
+              className="w-full border border-gray-300 px-4 py-3 outline-none focus:border-[#005691]" placeholder="Senha temporária" />
+            {error && <p className="text-xs text-red-600 mt-3 text-left">{error}</p>}
+            <button className="w-full mt-5 bg-[#005691] text-white font-semibold py-3 hover:bg-[#004475]">Entrar</button>
+          </form>
+        )}
+      </section>
+    </main>
+  );
+};
+
+export default ProtectedApp;

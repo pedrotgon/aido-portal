@@ -7,7 +7,6 @@ import { CONFIG } from '../config';
 interface LayoutProps {
   children: React.ReactNode;
   user: User;
-  onLogout: () => void;
   activeView: ViewState;
   onChangeView: (view: ViewState) => void;
   systemStatus: SystemStatus;
@@ -77,7 +76,7 @@ const MOCK_IT_SUPPORT_MEMBERS = [
   };
 });
 
-const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, activeView, onChangeView, systemStatus }) => {
+const Layout: React.FC<LayoutProps> = ({ children, user, activeView, onChangeView, systemStatus }) => {
   // State for collapsible sidebar
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
@@ -91,11 +90,7 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, activeView, o
         <div className="flex items-center gap-8">
           {/* Brand Logo Area - Rigid Box */}
           <div className="flex items-center gap-3 group cursor-default">
-            <img
-              src="/brand/bosch-logo.svg"
-              alt="Bosch"
-              className="w-[92px] h-auto object-contain"
-            />
+            <img src="/brand/aido-icon.svg" alt="Aido" className="w-9 h-9 object-contain shadow-sm" />
             <div className="flex flex-col leading-none">
               <span className="text-lg font-bold text-[#1C1C1C] tracking-tight">Aido</span>
               <span className="text-[9px] text-gray-500 uppercase tracking-[0.2em] font-medium">Automação</span>
@@ -142,7 +137,6 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, activeView, o
                 src={user.avatarUrl || user.avatar || 'https://ui-avatars.com/api/?name=Aido'}
                 alt={user.name}
                 className="w-8 h-8 rounded-sm border border-gray-200 shadow-sm cursor-pointer hover:ring-2 hover:ring-[#005691] transition-all"
-                onClick={onLogout}
               />
             </div>
           </div>
