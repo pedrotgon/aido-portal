@@ -54,9 +54,9 @@ Este diagrama foca em **onde os dados vivem**, crucial para auditoria de risco.
 
 ```mermaid
 flowchart LR
-    User[Usuário Bosch] -- HTTPS Seguro --> Frontend[Interface Web Aido]
+    User[Usuário Mobile/Desktop] -- Cloudflare Tunnel (HTTPS) --> Frontend[Interface Web Aido]
     
-    subgraph "Ambiente Seguro (Servidor Aido)"
+    subgraph "Mac do Usuário (Aido Portal Launcher)"
         Frontend -- Arquivo de Vídeo --> Backend[API Python]
         Backend -- Áudio Extraído --> Whisper[Motor de Transcrição Local]
         
@@ -101,4 +101,4 @@ Ele foi desenhado com três pilares:
 2.  **Humano no Comando:** A IA faz o trabalho braçal, mas o engenheiro (usuário) sempre tem a palavra final na edição.
 3.  **Escalabilidade:** A arquitetura modular permite trocar o "cérebro" (IA) ou a "audição" (Whisper) no futuro sem refazer o sistema inteiro.
 
-Estamos prontos para escalar do piloto para a produção.
+Estamos prontos para escalar do piloto para a produção. A versão 1.0 traz o **Aido Portal Launcher**, um aplicativo nativo para macOS que sobe toda a infraestrutura com um clique e expõe o sistema seguramente via Cloudflare para dispositivos móveis.
